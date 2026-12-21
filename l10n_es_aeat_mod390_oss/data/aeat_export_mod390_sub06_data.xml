@@ -10,4 +10,13 @@
         >${object.tax_line_ids.filtered(lambda r: r.field_number == 126).amount}</field>
         <field name="fixed_value" />
     </record>
+    <record
+        id="l10n_es_aeat_mod390.aeat_mod390_2026_sub06_export_line_39"
+        model="aeat.model.export.config.line"
+    >
+        <field
+            name="expression"
+        >${object.tax_line_ids.filtered(lambda r: r.field_number == 126).amount}</field>
+        <field name="fixed_value" />
+    </record>
 </odoo>
