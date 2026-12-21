@@ -89,3 +89,13 @@ class TestL10nEsAeatMod390OSS(TestL10nEsAeatMod390Base):
         content = export_to_boe._export_line_process(self.model390_oss, line)
         # Field 126 is part of field 108: both must reach the BOE file
         self.assertEqual(int(content), 20000)
+
+    def test03_oss_field_126_in_2026_boe_export(self):
+        self.model390_oss.button_calculate()
+        line = self.env.ref(
+            "l10n_es_aeat_mod390.aeat_mod390_2026_sub06_export_line_39")
+        export_to_boe = self.env["l10n.es.aeat.report.export_to_boe"].create({
+            "name": "test_export_to_boe.txt",
+        })
+        content = export_to_boe._export_line_process(self.model390_oss, line)
+        self.assertEqual(int(content), 20000)

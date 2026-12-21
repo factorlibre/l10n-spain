@@ -3,7 +3,7 @@
 
 {
     "name": "AEAT modelo 390 - OSS",
-    "version": "11.0.1.1.0",
+    "version": "11.0.1.2.0",
     "category": "Accounting",
     "author": "Sygel, Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/l10n-spain",
