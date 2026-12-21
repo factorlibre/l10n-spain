@@ -3,7 +3,7 @@
 
 {
     'name': 'AEAT modelo 390',
-    'version': '11.0.6.1.0',
+    'version': '11.0.6.2.0',
     'category': "Localisation/Accounting",
     'author': "Tecnativa, Odoo Community Association (OCA)",
     'website': "https://github.com/OCA/l10n-spain",
@@ -62,6 +62,9 @@
         # 2025
         "data/2025/aeat.model.export.config.csv",
         "data/2025/aeat.model.export.config.line.csv",
+        # 2026
+        "data/2026/aeat.model.export.config.csv",
+        "data/2026/aeat.model.export.config.line.csv",
         # rest of stuff
         "views/mod390_view.xml",
         "views/account_invoice_view.xml",

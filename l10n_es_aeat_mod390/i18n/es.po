@@ -482,6 +482,12 @@ msgid "Tercer representante"
 msgstr "Tercer representante"
 
 #. module: l10n_es_aeat_mod390
+#: code:addons/l10n_es_aeat_mod390/models/mod390.py:0
+#, python-format
+msgid "Field [112] cannot be negative."
+msgstr "La casilla [112] no puede ser negativa."
+
+#. module: l10n_es_aeat_mod390
 #: code:addons/l10n_es_aeat_mod390/models/mod390.py:666
 #, python-format
 msgid "You cannot make complementary reports for this model."

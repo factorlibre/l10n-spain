@@ -1,0 +1,5 @@
+id,active,date_start,date_end,model_id:id,model_number,name
+aeat_mod390_2026_main_export_config,True,"2026-01-01",,"model_l10n_es_aeat_mod390_report","390","Mod.390 2026-actualidad"
+aeat_mod390_2026_sub01_export_config,"False",,,,"390","Mod.390 2026 - Página 1"
+aeat_mod390_2026_sub06_export_config,"False",,,,"390","Mod.390 2026 - Página 6"
+aeat_mod390_2026_sub07_export_config,"False",,,,"390","Mod.390 2026 - Página 7"

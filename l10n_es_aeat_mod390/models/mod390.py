@@ -50,6 +50,13 @@ class L10nEsAeatMod390Report(models.Model):
              "presentar la declaración anual de operaciones con terceras "
              "personas (modelo 347).",
     )
+    has_fuel_prepayment = fields.Boolean(
+        string="¿Derecho a deducir pago a cuenta de carburantes?",
+        default=False, readonly=True, states=EDITABLE_ON_CALCULATED,
+        help="Sujeto pasivo con derecho a deducir pago a cuenta de entregas "
+             "de gasolinas, gasóleos y biocarburantes posteriores a la "
+             "ultimación del régimen de depósito distinto del aduanero.",
+    )
     main_activity = fields.Char(
         string="Actividad principal", readonly=True, size=40,
         states=REQUIRED_ON_CALCULATED,
@@ -341,6 +348,13 @@ class L10nEsAeatMod390Report(models.Model):
              "compensación generadas en ejercicios anteriores y aplicadas en "
              "el ejercicio (es decir, que se hubiesen consignado en la "
              "casilla 78 de alguna de las autoliquidaciones del periodo).",
+    )
+    casilla_112 = fields.Float(
+        string="[112] Pago a cuenta carburantes", readonly=True,
+        states=EDITABLE_ON_CALCULATED,
+        help="Pago a cuenta atribuible a la Administración del Estado "
+             "deducido en el ejercicio por entregas de gasolinas, gasóleos "
+             "y biocarburantes.",
     )
     casilla_86 = fields.Float(
         compute="_compute_casilla_86", store=True,
@@ -685,11 +699,15 @@ class L10nEsAeatMod390Report(models.Model):
             report.casilla_65 = report.casilla_47 - report.casilla_64
 
     @api.multi
-    @api.depends('casilla_65', 'casilla_85')
+    @api.depends('casilla_65', 'casilla_85', 'casilla_112',
+                 'has_fuel_prepayment', 'year')
     def _compute_casilla_86(self):
         for report in self:
             # It takes 65 instead of 84 + 659 as the rest are 0
-            report.casilla_86 = report.casilla_65 - report.casilla_85
+            fuel = 0.0
+            if report.has_fuel_prepayment and report.year >= 2026:
+                fuel = report.casilla_112
+            report.casilla_86 = report.casilla_65 - report.casilla_85 - fuel
 
     @api.multi
     @api.depends('tax_line_ids')
@@ -708,6 +726,14 @@ class L10nEsAeatMod390Report(models.Model):
                         106, 107,
                     )
                 ).mapped('amount')
+            )
+
+    @api.multi
+    @api.constrains('casilla_112')
+    def _check_casilla_112(self):
+        if any(report.casilla_112 < 0 for report in self):
+            raise exceptions.ValidationError(
+                _("Field [112] cannot be negative.")
             )
 
     @api.multi

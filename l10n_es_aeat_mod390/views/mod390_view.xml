@@ -34,6 +34,8 @@
                     <page string="3. Datos estadísticos">
                         <group>
                             <field name="has_347"/>
+                            <field name="has_fuel_prepayment"
+                                   attrs="{'invisible': [('year', '&lt;', 2026)]}"/>
                         </group>
                         <group string="Actividad principal" name="group_main_activity">
                             <field name="main_activity" />
@@ -178,6 +180,10 @@
                                    widget="monetary"
                             />
                             <field name="casilla_85" widget="monetary"/>
+                            <field name="casilla_112"
+                                   widget="monetary"
+                                   attrs="{'invisible': ['|', ('has_fuel_prepayment', '=', False), ('year', '&lt;', 2026)]}"
+                            />
                             <field name="casilla_86"
                                    class="oe_subtotal_footer_separator"
                                    widget="monetary"

@@ -1,7 +1,14 @@
 # Copyright 2018 Tecnativa - Pedro M. Baeza
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl
 
+import importlib.util
+import os
 from collections import OrderedDict
+
+from odoo.exceptions import ValidationError
+from odoo.modules.module import get_module_path, \
+    load_information_from_description_file
+from odoo.tools.parse_version import parse_version
 from odoo.addons.l10n_es_aeat.tests.test_l10n_es_aeat_mod_base import \
     TestL10nEsAeatModBase
 
@@ -286,6 +293,7 @@ class TestL10nEsAeatMod390(TestL10nEsAeatMod390Base):
             "l10n_es_aeat_mod390.aeat_mod390_2022_main_export_config",
             "l10n_es_aeat_mod390.aeat_mod390_2024_main_export_config",
             "l10n_es_aeat_mod390.aeat_mod390_2025_main_export_config",
+            "l10n_es_aeat_mod390.aeat_mod390_2026_main_export_config",
         ]
         for xml_id in export_config_xml_ids:
             export_config = self.env.ref(xml_id)
@@ -298,7 +306,7 @@ class TestL10nEsAeatMod390(TestL10nEsAeatMod390Base):
             "2023-06-30": "aeat_mod390_2023_main_export_config",
             "2024-06-30": "aeat_mod390_2024_main_export_config",
             "2025-06-30": "aeat_mod390_2025_main_export_config",
-            "2026-06-30": "aeat_mod390_2025_main_export_config",
+            "2026-06-30": "aeat_mod390_2026_main_export_config",
         }
         for date, xml_id in expected.items():
             self.assertEqual(
@@ -331,6 +339,162 @@ class TestL10nEsAeatMod390(TestL10nEsAeatMod390Base):
         self.assertTrue(base_4)
         self.assertEqual(content[1515:1526], b"<T39002000>")
         self.assertEqual(int(content[1595:1612]), round(base_4 * 100))
+
+    def _export_2026(self):
+        config = self.env.ref(
+            "l10n_es_aeat_mod390.aeat_mod390_2026_main_export_config")
+        export_to_boe = self.env["l10n.es.aeat.report.export_to_boe"].create({
+            "name": "test_export_to_boe.txt",
+        })
+        return export_to_boe._export_config(self.model390, config)
+
+    def test06_export_config_2026_by_period(self):
+        self.assertEqual(
+            self.model390._get_export_config("2025-06-30"),
+            self.env.ref(
+                "l10n_es_aeat_mod390.aeat_mod390_2025_main_export_config"),
+        )
+        self.assertEqual(
+            self.model390._get_export_config("2025-12-31"),
+            self.env.ref(
+                "l10n_es_aeat_mod390.aeat_mod390_2025_main_export_config"),
+        )
+        self.assertEqual(
+            self.model390._get_export_config("2026-01-01"),
+            self.env.ref(
+                "l10n_es_aeat_mod390.aeat_mod390_2026_main_export_config"),
+        )
+        self.assertEqual(
+            self.model390._get_export_config("2026-06-30"),
+            self.env.ref(
+                "l10n_es_aeat_mod390.aeat_mod390_2026_main_export_config"),
+        )
+
+    def test07_export_2026_layout(self):
+        self._calculate_year(2026)
+        self.model390.casilla_95 = 123.45
+        content = self._export_2026()
+        # AEAT record design dr390e2026: header (328) + pages 1 (1188),
+        # 2 (1806), 2 bis (531), 3 (1840), 4 (854), 6 (862), 7 (781) +
+        # trailer (18); pages 5 and 8 are not exported
+        self.assertEqual(len(content), 8208)
+        # Page 1 starts at 328; fuel prepayment flag at position 133
+        self.assertEqual(content[328:339], b"<T39001000>")
+        self.assertEqual(content[460:461], b"2")
+        self.assertEqual(content[1504:1516], b"</T39001000>")
+        # Page 6 starts at 6547: [112] at 81 and 225, [86] at 98
+        self.assertEqual(content[6547:6558], b"<T39006000>")
+        self.assertEqual(int(content[6627:6644]), 0)
+        self.assertEqual(
+            int(content[6644:6661]),
+            round(self.model390.casilla_86 * 100),
+        )
+        self.assertEqual(int(content[6771:6788]), 0)
+        # [95] at 259, right after the section 8 [112] and [94]
+        self.assertEqual(int(content[6805:6822]), 12345)
+        self.assertEqual(content[7397:7409], b"</T39006000>")
+        # Page 7 starts at 7409 and ends at position 770 + 12
+        self.assertEqual(content[7409:7420], b"<T39007000>")
+        self.assertEqual(content[8178:8190], b"</T39007000>")
+        # Five prorate blocks: activity (40) at 200 + 84 * n followed by
+        # the 4-char CNAE [114] at 240, 324, 408, 492 and 576
+        page_7 = 7409 - 1
+        for block in range(5):
+            activity = 200 + 84 * block
+            self.assertTrue(
+                content[page_7 + activity - 1:page_7 + activity].isdigit())
+            self.assertEqual(
+                content[page_7 + activity:page_7 + activity + 44],
+                b" " * 44,
+            )
+            self.assertTrue(
+                content[page_7 + activity + 44:
+                        page_7 + activity + 45].isdigit())
+
+    def test10_migration_reassigns_2026_config(self):
+        config_2025 = self.env.ref(
+            "l10n_es_aeat_mod390.aeat_mod390_2025_main_export_config")
+        config_2026 = self.env.ref(
+            "l10n_es_aeat_mod390.aeat_mod390_2026_main_export_config")
+        report_2026 = self.model390.copy({
+            "name": "9990000002026",
+            "year": 2026,
+            "date_start": "2026-01-01",
+            "date_end": "2026-12-31",
+            "export_config_id": config_2025.id,
+        })
+        report_2025 = self.model390.copy({
+            "name": "9990000002025",
+            "year": 2025,
+            "date_start": "2025-01-01",
+            "date_end": "2025-12-31",
+            "export_config_id": config_2025.id,
+        })
+        module_path = get_module_path("l10n_es_aeat_mod390")
+        version = load_information_from_description_file(
+            "l10n_es_aeat_mod390")["version"]
+        path = os.path.join(
+            module_path, "migrations", "11.0.6.2.0", "post-migration.py")
+        self.assertGreaterEqual(
+            parse_version(version), parse_version("11.0.6.2.0"))
+        spec = importlib.util.spec_from_file_location("mod390_mig", path)
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        migration.migrate(self.env.cr, "11.0.6.1.0")
+        (report_2026 | report_2025).invalidate_cache()
+        self.assertEqual(report_2026.export_config_id, config_2026)
+        self.assertEqual(report_2025.export_config_id, config_2025)
+
+    def _calculate_year(self, year):
+        self.model390.write({
+            "year": year,
+            "date_start": "%s-01-01" % year,
+            "date_end": "%s-12-31" % year,
+        })
+        self._invoice_sale_create("%s-03-10" % year)
+        self.model390.button_calculate()
+        self.assertTrue(self.model390.casilla_65)
+
+    def test08_fuel_prepayment_reduces_casilla_86(self):
+        self._calculate_year(2026)
+        self.model390.write({"casilla_85": 10.0, "casilla_112": 100.0})
+        before = self.model390.casilla_86
+        self.model390.has_fuel_prepayment = True
+        self.assertEqual(self.model390.casilla_86, before - 100.0)
+        content = self._export_2026()
+        self.assertEqual(content[460:461], b"1")
+        self.assertEqual(int(content[6627:6644]), 10000)
+        self.assertEqual(int(content[6771:6788]), 0)
+        self.assertEqual(
+            int(content[6644:6661]),
+            round(self.model390.casilla_86 * 100),
+        )
+
+    def test09_casilla_112_ignored_without_flag_or_before_2026(self):
+        self._calculate_year(2026)
+        self.model390.write({
+            "casilla_85": 10.0,
+            "has_fuel_prepayment": False,
+            "casilla_112": 100.0,
+        })
+        self.assertEqual(
+            self.model390.casilla_86, self.model390.casilla_65 - 10.0)
+        content = self._export_2026()
+        self.assertEqual(content[460:461], b"2")
+        self.assertEqual(int(content[6627:6644]), 0)
+        self.model390.write({
+            "year": 2025,
+            "date_start": "2025-01-01",
+            "date_end": "2025-12-31",
+            "has_fuel_prepayment": True,
+        })
+        self.assertEqual(
+            self.model390.casilla_86, self.model390.casilla_65 - 10.0)
+
+    def test11_casilla_112_cannot_be_negative(self):
+        self._calculate_year(2026)
+        with self.assertRaises(ValidationError):
+            self.model390.casilla_112 = -100.0
 
 
 class TestL10nEsAeatMod390Map2024(TestL10nEsAeatMod390Base):
